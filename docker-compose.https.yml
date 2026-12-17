@@ -1,0 +1,37 @@
+# Bật HTTPS + tên miền: Caddy đứng trước app, nhận cổng 80/443, app không còn publish cổng ra ngoài.
+# Kích hoạt trên server bằng cách thêm vào .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.aws.yml:docker-compose.https.yml
+#   DOMAIN=<ten-mien>          ví dụ qlsv-nhom.duckdns.org (bản ghi DNS trỏ về Elastic IP của EC2)
+#   ACME_EMAIL=<email nhận thông báo chứng chỉ>
+# Security Group phải mở 80 và 443. Hướng dẫn: docs/https.md.
+services:
+  app:
+    # Bỏ cổng publish của docker-compose.yml: chỉ Caddy nói chuyện với app qua mạng nội bộ
+    ports: !reset []
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Can DOMAIN trong .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Can ACME_EMAIL trong .env}
+      SERVER_PORT: ${SERVER_PORT:-8082}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Chứng chỉ được giữ trong volume, không phải xin lại mỗi lần khởi động
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy-data:
+  caddy-config:
