@@ -63,12 +63,18 @@ Dùng `127.0.0.1` buộc kết nối qua TCP, nên container chỉ "healthy" khi
 | `scripts/backup.sh` | `mysqldump` trong container `mysql` (tài khoản `qlsv_app`, `--single-transaction`), lưu `backups/qlsv_<ngày>_<giờ>.sql` |
 | `scripts/restore.sh <file>` | Khôi phục vào database thử nghiệm `qlsv_restore_test`, không đụng database chính |
 | `scripts/restore.sh --main <file>` | Khôi phục vào database chính: hỏi xác nhận `YES`, tạm dừng app, nạp lại các bảng, bật lại app |
+| `scripts/backup-minio.sh` | Dừng MinIO vài giây, nén toàn bộ `/data` (file + metadata bucket) thành `backups/minio_<ngày>_<giờ>.tar.gz` |
+| `scripts/restore-minio.sh <file>` | Ghi đè dữ liệu MinIO từ file nén (hỏi xác nhận `YES`) |
+| `scripts/backup-s3.sh` | Chạy 2 bản sao lưu trên, chép lên `s3://<bucket>/qlsv/<năm>/<tháng>/`, so kích thước, xóa bản trên VM cũ hơn 7 ngày |
+| `scripts/restore-s3.sh` | `--list` liệt kê bản trên S3; tải 1 bản về rồi gọi `restore.sh` (có `--main`) hoặc `restore-minio.sh` |
 
 - `backups/` nằm trong `.gitignore`: file sao lưu chứa hash mật khẩu, không commit.
 - Kết quả kiểm chứng trên AWS: [`backup-restore-test.md`](backup-restore-test.md).
+- Sao lưu ra S3, cron hằng ngày, kịch bản mất dữ liệu rồi khôi phục: [`backup-s3.md`](backup-s3.md).
 
 ## 7. Giới hạn
 
-- Bản sao lưu đang nằm trên chính VM; cần chép ra nơi khác (máy cá nhân hoặc S3) mới bảo vệ được khi mất VM.
-- Sao lưu MySQL không gồm file trong MinIO (dữ liệu demo hiện không có tài liệu nên chưa ảnh hưởng).
-- Chưa có lịch sao lưu tự động (cron).
+- ~~Bản sao lưu chỉ nằm trên VM~~: đã có `backup-s3.sh` chép ra S3 (bucket chặn public, mã hóa AES256, tự xóa sau 30 ngày). VM chỉ có quyền ghi/đọc, không có quyền xóa trên S3.
+- ~~MinIO chưa được sao lưu~~: đã có `backup-minio.sh` / `restore-minio.sh`.
+- ~~Chưa có cron~~: hướng dẫn cron 02:00 hằng ngày trong `backup-s3.md`.
+- Còn lại: sao lưu MinIO cần dừng MinIO vài giây (tải tài liệu lỗi trong lúc đó); bản MySQL và MinIO chụp gần cùng lúc nhưng không phải một giao dịch; RPO tối đa 24 giờ nếu chỉ dùng cron hằng ngày.

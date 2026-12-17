@@ -199,7 +199,7 @@ Nhóm đang dùng AWS EC2 `c7i-flex.large` (2 vCPU, 4 GB, thuộc gói Free Tier
 |---|---|---|
 | 22 (SSH) | Prefix list `com.amazonaws.ap-southeast-2.ec2-instance-connect` (mở terminal trên trình duyệt bằng EC2 Instance Connect) và/hoặc **IP của nhóm** (`<IP>/32`) | Quản trị |
 | 80 (HTTP) | `0.0.0.0/0` | Người dùng truy cập web |
-| 443 (HTTPS) | `0.0.0.0/0` | Chỉ khi làm HTTPS (điểm cộng cuối kỳ) |
+| 443 (HTTPS) | `0.0.0.0/0` | Chỉ khi bật HTTPS (Caddy + Let's Encrypt, xem [`docs/https.md`](docs/https.md)) |
 
 **Không mở** 3306 (MySQL), 9000/9001 (MinIO), 8082. MySQL và MinIO chỉ nói chuyện với app qua mạng nội bộ của compose.
 
@@ -254,6 +254,12 @@ Kiểm tra từ máy ngoài: `http://<IP-cong-khai>/health` trả `{"status":"UP
 | Khởi động lại app (kiểm thử T4) | `docker compose restart app` |
 | Sao lưu database | `bash scripts/backup.sh` (file trong `backups/`, không commit) |
 | Khôi phục database | `bash scripts/restore.sh backups/<file>.sql` (vào DB thử `qlsv_restore_test`) hoặc `--main` (ghi đè DB chính, hỏi xác nhận) |
+| Sao lưu MinIO (file tài liệu) | `bash scripts/backup-minio.sh` (dừng MinIO vài giây, nén `/data` thành `backups/minio_<ngày>_<giờ>.tar.gz`) |
+| Khôi phục MinIO | `bash scripts/restore-minio.sh backups/minio_<...>.tar.gz` (ghi đè, hỏi xác nhận `YES`) |
+| Sao lưu MySQL + MinIO lên S3 | `bash scripts/backup-s3.sh` (cần `BACKUP_S3_BUCKET` trong `.env`, quyền qua IAM role của VM; xem [`docs/backup-s3.md`](docs/backup-s3.md)) |
+| Khôi phục từ S3 | `bash scripts/restore-s3.sh --list`, rồi `bash scripts/restore-s3.sh [--main] <năm/tháng/tên-file>` |
+| Sao lưu tự động hằng ngày | `crontab -e`: `0 2 * * * cd $HOME/qlsv && bash scripts/backup-s3.sh >> backups/cron.log 2>&1` |
+| Kiểm thử tải (chạy trên máy khác) | `bash loadtest/run-k6.sh http://<IP>` hoặc `loadtest\run-k6.cmd http://<IP>` (Windows), xem [`docs/load-test.md`](docs/load-test.md) |
 | Xem MinIO Console | Trên máy cá nhân: `ssh -L 9001:127.0.0.1:9001 ubuntu@<IP>` rồi mở `http://localhost:9001` |
 | Dừng ứng dụng | `docker compose down` (giữ dữ liệu) |
 | Xóa sạch dữ liệu | `docker compose down -v` (**mất toàn bộ dữ liệu**, nạp lại dữ liệu demo ở lần chạy sau) |
@@ -282,7 +288,9 @@ Kiểm tra: `docker inspect -f '{{.HostConfig.LogConfig.Type}}' qlsv-app-1` tr�
 ### 7. Dọn tài nguyên sau khi chấm
 
 Xóa trên trang quản trị cloud: VM, ổ đĩa (volume/disk) gắn với VM, IP tĩnh (nếu có), snapshot/backup đã tạo,
-log group `/qlsv/app`, IAM role và instance profile `qlsv-ec2-logs`, rồi xóa deploy key trên GitHub.
+log group `/qlsv/app`, IAM role và instance profile `qlsv-ec2-logs` (gồm inline policy `qlsv-backup-s3`),
+bucket S3 sao lưu (xóa hết object rồi xóa bucket), Elastic IP (phải **Release**, nếu không vẫn tính phí khi VM tắt),
+bản ghi DuckDNS nếu có, rồi xóa deploy key trên GitHub.
 Kiểm tra lại trang chi phí sau 1–2 ngày để chắc không còn tài nguyên tính phí.
 
 ---

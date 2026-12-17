@@ -1,0 +1,23 @@
+# Reverse proxy HTTPS cho QLSV. Caddy tự xin và tự gia hạn chứng chỉ Let's Encrypt cho tên miền,
+# và tự chuyển hướng http:// sang https://.
+# DOMAIN và ACME_EMAIL lấy từ .env (docker-compose.https.yml truyền vào).
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:{$SERVER_PORT:8082}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
