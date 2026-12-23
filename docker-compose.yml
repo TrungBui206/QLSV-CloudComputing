@@ -45,7 +45,11 @@ services:
       - "127.0.0.1:9001:9001"
 
   app:
-    build: .
+    build:
+      context: .
+      args:
+        # scripts/deploy.sh đặt APP_VERSION = tag + commit; xem tại GET /info
+        APP_VERSION: ${APP_VERSION:-dev}
     image: qlsv-app:v1.0
     restart: unless-stopped
     logging: *default-logging

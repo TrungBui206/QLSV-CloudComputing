@@ -1,0 +1,13 @@
+# Chép thành terraform.tfvars (đã nằm trong .gitignore) rồi sửa.
+region             = "ap-southeast-2"
+project            = "qlsv-tf"
+instance_type      = "c7i-flex.large"
+alert_email        = "email-nhan-canh-bao@example.com"
+monthly_budget_usd = 10
+enable_eip         = false
+enable_https       = true
+# Đã có log group /qlsv/app, /qlsv/deploy (tạo tay) thì đặt false:
+# create_log_groups = false
+# admin_cidr       = "1.2.3.4/32"
+# Tài khoản đã có OIDC provider của GitHub thì điền ARN để không tạo trùng:
+# github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"

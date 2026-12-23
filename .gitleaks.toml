@@ -1,0 +1,17 @@
+# Cấu hình gitleaks: dùng bộ luật mặc định, chỉ bỏ qua giá trị giả dùng trong test và file mẫu.
+# Đã rà ngày 23/12/2026: 9 cảnh báo trong lịch sử đều là khóa JWT giả của test
+# (base64 của "0123456789abcdef0123456789abcdef"), không phải secret thật.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Gia tri gia trong test va file mau"
+paths = [
+  '''src/test/.*''',
+  '''\.env\.example$''',
+  '''k8s/01-secret\.example\.yaml$''',
+]
+regexes = [
+  '''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''',
+  '''change_me[A-Za-z0-9_]*''',
+]

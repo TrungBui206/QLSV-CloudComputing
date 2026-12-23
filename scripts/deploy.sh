@@ -18,16 +18,27 @@ git fetch origin
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
-echo ">> Build image va khoi dong container"
+# Phiên bản gắn vào image (xem GET /info): tag gần nhất + mã commit, vd v1.0-final-0-gabc1234
+APP_VERSION="$(git describe --tags --long --always 2>/dev/null || git rev-parse --short HEAD)"
+export APP_VERSION
+echo ">> Build image ($APP_VERSION) va khoi dong container"
 docker compose up -d --build
 
 PORT="$(grep -E '^PUBLIC_PORT=' .env | cut -d= -f2 || true)"
 PORT="${PORT:-8082}"
+DOMAIN="$(grep -E '^DOMAIN=' .env | cut -d= -f2 || true)"
 
-echo ">> Doi app san sang tai http://127.0.0.1:${PORT}/health (toi da 3 phut)"
+# Khi bật HTTPS (docker-compose.https.yml), app không publish cổng nữa: kiểm tra qua Caddy
+if grep -Eq '^COMPOSE_FILE=.*docker-compose\.https\.yml' .env && [ -n "$DOMAIN" ]; then
+  HEALTH=(curl -fsS --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/health")
+else
+  HEALTH=(curl -fsS "http://127.0.0.1:${PORT}/health")
+fi
+
+echo ">> Doi app san sang: ${HEALTH[*]: -1} (toi da 3 phut)"
 for _ in $(seq 1 36); do
-  if curl -fsS "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
-    echo ">> /health: $(curl -fsS "http://127.0.0.1:${PORT}/health")"
+  if "${HEALTH[@]}" >/dev/null 2>&1; then
+    echo ">> /health: $("${HEALTH[@]}")"
     docker compose ps
     echo ">> Deploy xong. Kiem tra tu may ngoai: http://<IP-cong-khai>/health"
     exit 0

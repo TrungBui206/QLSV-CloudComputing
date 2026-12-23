@@ -1,0 +1,131 @@
+# CD: sau khi CI trên nhánh cloud chạy xanh, tự triển khai bản mới lên EC2 qlsv-server.
+#
+# Cách làm: GitHub Actions đăng nhập AWS bằng OIDC (không lưu access key), rồi dùng
+# AWS Systems Manager (SSM Run Command) chạy `scripts/deploy.sh` trên máy. Không cần mở
+# cổng 22 cho GitHub. Máy đang tắt (để tiết kiệm credit) thì bỏ qua, không báo lỗi.
+#
+# Cấu hình một lần (xem docs/ci-cd.md):
+#   Repo → Settings → Secrets and variables → Actions → Variables:
+#     AWS_DEPLOY_ROLE_ARN  ARN role cho GitHub (output github_deploy_role_arn của Terraform)
+#     EC2_INSTANCE_ID      ID máy qlsv-server (vd i-0abc...)
+#     APP_URL              (không bắt buộc) URL kiểm tra, vd https://qlsv-nhom5.duckdns.org
+#   Chưa đặt AWS_DEPLOY_ROLE_ARN thì workflow chỉ in hướng dẫn rồi dừng (không đỏ).
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [cloud]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # để xin token OIDC đăng nhập AWS
+
+concurrency:
+  group: deploy-qlsv-server
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+
+jobs:
+  deploy:
+    name: Triển khai lên EC2
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Chỉ triển khai khi CI xanh và là lần đẩy lên cloud (không triển khai từ Pull Request)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    steps:
+      - name: Kiểm tra cấu hình
+        id: cfg
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
+        run: |
+          if [ -z "$ROLE" ] || [ -z "$INSTANCE" ]; then
+            echo "::warning::Chua dat bien AWS_DEPLOY_ROLE_ARN / EC2_INSTANCE_ID, bo qua trien khai. Xem docs/ci-cd.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Đăng nhập AWS bằng OIDC
+        if: steps.cfg.outputs.ready == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: qlsv-deploy-${{ github.run_id }}
+
+      - name: Kiểm tra máy đang bật
+        if: steps.cfg.outputs.ready == 'true'
+        id: ec2
+        env:
+          INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
+        run: |
+          STATE=$(aws ec2 describe-instances --instance-ids "$INSTANCE" \
+            --query 'Reservations[0].Instances[0].State.Name' --output text)
+          IP=$(aws ec2 describe-instances --instance-ids "$INSTANCE" \
+            --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
+          echo "ip=$IP" >> "$GITHUB_OUTPUT"
+          if [ "$STATE" != "running" ]; then
+            echo "::warning::May $INSTANCE dang o trang thai '$STATE', bo qua trien khai. Bat may roi chay lai workflow (Run workflow)."
+          fi
+
+      - name: Chạy scripts/deploy.sh qua SSM
+        if: steps.cfg.outputs.ready == 'true' && steps.ec2.outputs.state == 'running'
+        env:
+          INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
+        run: |
+          # Chạy bằng user ubuntu (có deploy key và thư mục ~/qlsv), giữ nguyên dữ liệu
+          jq -n '{commands: ["sudo -u ubuntu -H bash -lc \"cd ~/qlsv && bash scripts/deploy.sh cloud\""]}' > params.json
+          CMD_ID=$(aws ssm send-command \
+            --instance-ids "$INSTANCE" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy ${GITHUB_SHA::7} run ${GITHUB_RUN_ID}" \
+            --timeout-seconds 1200 \
+            --parameters file://params.json \
+            --cloud-watch-output-config CloudWatchOutputEnabled=true,CloudWatchLogGroupName=/qlsv/deploy \
+            --query 'Command.CommandId' --output text)
+          echo "SSM command: $CMD_ID"
+          for _ in $(seq 1 120); do
+            STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in
+              Pending|InProgress|Delayed) sleep 10 ;;
+              *) break ;;
+            esac
+          done
+          echo "Trang thai: $STATUS"
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE" \
+            --query StandardOutputContent --output text | tail -40
+          if [ "$STATUS" != "Success" ]; then
+            aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE" \
+              --query StandardErrorContent --output text | tail -40
+            exit 1
+          fi
+
+      - name: Kiểm tra /health và phiên bản từ Internet
+        if: steps.cfg.outputs.ready == 'true' && steps.ec2.outputs.state == 'running'
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          IP: ${{ steps.ec2.outputs.ip }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          URL="${APP_URL:-http://$IP}"
+          URL="${URL%/}"
+          curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors "$URL/health" | tee health.json
+          grep -q '"UP"' health.json
+          VERSION=$(curl -fsSL "$URL/info" | jq -r '.version // empty')
+          echo "Phien ban dang chay: $VERSION (commit ${SHA::7})"
+          printf '### Đã triển khai\n- URL: %s\n- /health: UP\n- Phiên bản (/info): `%s`\n' "$URL" "$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          case "$VERSION" in
+            *"${SHA::7}"*) echo "Dung phien ban moi." ;;
+            *) echo "::warning::/info bao '$VERSION', khong chua commit ${SHA::7}." ;;
+          esac
