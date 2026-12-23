@@ -111,8 +111,8 @@ data "aws_iam_policy_document" "github_deploy" {
     resources = ["*"]
   }
   statement {
-    sid       = "SendDeployCommand"
-    actions   = ["ssm:SendCommand"]
+    sid     = "SendDeployCommand"
+    actions = ["ssm:SendCommand"]
     resources = [
       aws_instance.app.arn,
       "arn:aws:ssm:${var.region}::document/AWS-RunShellScript",
