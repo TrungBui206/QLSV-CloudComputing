@@ -1,0 +1,69 @@
+# Release: khi tạo tag dạng v* (vd v1.0-final), build image gắn đúng tag đó,
+# đẩy lên Docker Hub và tạo GitHub Release cho phiên bản được chấm.
+#
+# Cần 2 secret (Settings → Secrets and variables → Actions → Secrets):
+#   DOCKERHUB_USERNAME  tên tài khoản Docker Hub (vd trung296)
+#   DOCKERHUB_TOKEN     Access Token tạo ở Docker Hub → Account settings → Personal access tokens
+# Chưa có secret thì vẫn tạo GitHub Release, chỉ bỏ bước đẩy image.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # tạo GitHub Release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Test trước khi phát hành
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp verify
+
+      - name: Kiểm tra secret Docker Hub
+        id: hub
+        env:
+          USER: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: echo "enabled=$([ -n "$USER" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.hub.outputs.enabled == 'true'
+      - uses: docker/login-action@v3
+        if: steps.hub.outputs.enabled == 'true'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build và đẩy image
+        if: steps.hub.outputs.enabled == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: APP_VERSION=${{ github.ref_name }}
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/qlsv-app:${{ github.ref_name }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/qlsv-app:latest
+
+      - name: Tạo GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUB: ${{ steps.hub.outputs.enabled }}
+          HUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          NOTES="Phiên bản ${GITHUB_REF_NAME} của QLSV (nhánh cloud)."
+          if [ "$HUB" = "true" ]; then
+            NOTES="$NOTES
+          Docker image: \`docker pull ${HUB_USER}/qlsv-app:${GITHUB_REF_NAME}\`"
+          fi
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES" --verify-tag

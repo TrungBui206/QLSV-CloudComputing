@@ -18,7 +18,10 @@ git fetch origin
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
-echo ">> Build image va khoi dong container"
+# Phiên bản gắn vào image (xem GET /info): tag gần nhất + mã commit, vd v1.0-final-0-gabc1234
+APP_VERSION="$(git describe --tags --long --always 2>/dev/null || git rev-parse --short HEAD)"
+export APP_VERSION
+echo ">> Build image ($APP_VERSION) va khoi dong container"
 docker compose up -d --build
 
 PORT="$(grep -E '^PUBLIC_PORT=' .env | cut -d= -f2 || true)"
