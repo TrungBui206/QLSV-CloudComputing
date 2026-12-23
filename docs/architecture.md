@@ -42,4 +42,28 @@ flowchart LR
 Luồng một request: trình duyệt → Security Group (cổng 80) → container `app` → kiểm tra JWT và quyền → truy vấn `mysql`
 bằng tài khoản riêng `qlsv_app` (không phải root) → trả JSON; dòng log của request được gửi lên CloudWatch.
 
-Hướng mở rộng cuối kỳ (chưa làm): tách MySQL sang Amazon RDS, file sang S3 (`storage-comparison.md`); HTTPS bằng reverse proxy và tên miền; CI/CD.
+## Bổ sung cuối kỳ
+
+Sơ đồ trên là hệ thống đang chạy. Cuối kỳ thêm các thành phần sau (cấu hình đã có trong repo; phần nào đã chạy trên AWS ghi trong báo cáo):
+
+```mermaid
+flowchart LR
+    Dev[Thành viên] -->|Pull Request| GH[GitHub nhánh cloud]
+    GH --> CI[GitHub Actions CI<br/>mvn verify, docker build,<br/>gitleaks, terraform validate]
+    CI -->|xanh| CD[GitHub Actions Deploy]
+    CD -->|OIDC, quyền tạm thời| STS[(AWS STS)]
+    CD -->|SSM Run Command:<br/>scripts/deploy.sh| VM[EC2 qlsv-server]
+    U[Người dùng] -->|HTTPS :443<br/>tên miền DuckDNS| CADDY[caddy<br/>Let's Encrypt] --> APP[app :8082]
+    VM -.->|backup-s3.sh hằng ngày<br/>IAM role| S3[(S3 sao lưu<br/>tự xóa sau 30 ngày)]
+    TF[Terraform infra/] -.->|tạo / xóa| AWSRES[EC2, SG, IAM, S3,<br/>log group, budget, cảnh báo CPU]
+```
+
+| Thành phần | Tài liệu |
+|---|---|
+| CI/CD (GitHub Actions + OIDC + SSM) | [`ci-cd.md`](ci-cd.md) |
+| Terraform | [`../infra/README.md`](../infra/README.md) |
+| HTTPS bằng Caddy + Let's Encrypt | [`https.md`](https.md) |
+| Sao lưu MySQL + MinIO lên S3 | [`backup-s3.md`](backup-s3.md) |
+| Kiểm thử tải k6 | [`load-test.md`](load-test.md) |
+
+Chưa làm: tách MySQL sang Amazon RDS và file sang S3 thay cho MinIO (so sánh ở `storage-comparison.md`).

@@ -42,3 +42,13 @@ backups/
 
 # Secret Kubernetes that (tao bang scripts/k8s/gen-secret.sh)
 k8s/01-secret.yaml
+
+# Terraform (state chua ID tai nguyen; tfvars chua email)
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/terraform.tfvars
+infra/crash.log
+
+# File huong dan rieng cho Claude Code cua tung thanh vien
+CLAUDE.local.md

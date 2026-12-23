@@ -39,9 +39,9 @@ Nếu bật HTTPS bằng Elastic IP, kịch bản B tăng thêm khoảng 3,45 US
 
 ## Kiểm soát chi phí
 
-- [ ] Đã tạo budget alert (đề xuất ngưỡng 10 USD), có ảnh chụp: **chủ tài khoản AWS làm**
+- [ ] Đã tạo budget alert ngưỡng 10 USD (tạo tay trên Billing → Budgets, hoặc `terraform apply` với `alert_email`), có ảnh chụp: **chủ tài khoản AWS làm**
 - [ ] Ghi ngày bắt đầu dùng credit và ngày hết hạn
 - [x] Tắt VM khi không dùng (EBS vẫn tính khi VM tắt)
-- [ ] Sau khi chấm: xóa VM, ổ EBS, snapshot, log group `/qlsv/app`, IAM role `qlsv-ec2-logs`, bucket S3 sao lưu, Elastic IP, deploy key GitHub (README mục 4c.7)
+- [ ] Sau khi chấm: xóa VM, ổ EBS, snapshot, log group `/qlsv/app`, IAM role `qlsv-ec2-logs`, bucket S3 sao lưu, Elastic IP, deploy key GitHub (README mục 4c.8; hạ tầng Terraform thì `terraform destroy`)
 
 Ghi chú: budget alert chỉ là cảnh báo, không tự ngắt chi phí.

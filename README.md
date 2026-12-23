@@ -9,6 +9,19 @@ xác thực bằng JWT và phân quyền theo 3 vai trò ADMIN / LECTURER / STUD
 
 > **Bài giữa kỳ Kubernetes:** cách triển khai lên cluster kubeadm (1 control plane, 2 worker) ở [k8s/README.md](k8s/README.md).
 
+## Nhóm thực hiện (môn Cloud Computing)
+
+| Thành viên | Vai trò chính |
+|---|---|
+| Bùi Mạnh Trung | Ứng dụng web, Docker hóa, báo cáo tổng hợp |
+| Thiện | Dữ liệu demo, log request, video demo, slide |
+| Thành Trung | Database, sao lưu/khôi phục, kiểm thử tải, HTTPS |
+| Mừng | Cloud/DevOps, tài khoản AWS, Terraform |
+| Yến | Kiểm thử T1–T7, giám sát, CI/CD |
+
+Tài liệu cuối kỳ: [CI/CD](docs/ci-cd.md) · [Terraform](infra/README.md) · [Kiểm thử tải](docs/load-test.md) ·
+[Sao lưu S3](docs/backup-s3.md) · [HTTPS](docs/https.md) · [Kết quả T1–T7](docs/test-results.md) · [Chi phí](docs/cost-estimate.md)
+
 ## 1. Công nghệ
 
 | Thành phần | Công nghệ |
@@ -285,7 +298,15 @@ aws ec2 associate-iam-instance-profile --instance-id <ID-instance> --iam-instanc
 Trên VM, thêm vào `.env` rồi chạy lại: `echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.aws.yml' >> .env && docker compose up -d`.
 Kiểm tra: `docker inspect -f '{{.HostConfig.LogConfig.Type}}' qlsv-app-1` trả `awslogs`.
 
-### 7. Dọn tài nguyên sau khi chấm
+### 7. CI/CD và Terraform
+
+- **CI/CD:** mỗi Pull Request vào `cloud` chạy test, build image, quét secret, kiểm tra Terraform; gộp vào `cloud` thì tự triển khai lên `qlsv-server` qua SSM nếu máy đang bật. Cấu hình một lần và cách dùng: [`docs/ci-cd.md`](docs/ci-cd.md).
+- **Terraform:** `infra/` tạo lại toàn bộ hạ tầng (EC2, Security Group, IAM role, S3 sao lưu, log group, cảnh báo CPU, budget) bằng `terraform apply`, xóa bằng `terraform destroy`. Xem [`infra/README.md`](infra/README.md).
+- **Phiên bản chấm:** `git tag v1.0-final && git push origin v1.0-final` tạo GitHub Release và image `<docker-hub>/qlsv-app:v1.0-final`.
+
+### 8. Dọn tài nguyên sau khi chấm
+
+Hạ tầng tạo bằng Terraform: `cd infra && terraform destroy`. Tài nguyên tạo tay thì xóa như dưới đây.
 
 Xóa trên trang quản trị cloud: VM, ổ đĩa (volume/disk) gắn với VM, IP tĩnh (nếu có), snapshot/backup đã tạo,
 log group `/qlsv/app`, IAM role và instance profile `qlsv-ec2-logs` (gồm inline policy `qlsv-backup-s3`),
@@ -380,7 +401,7 @@ và `StudentServiceImpl`.
 
 Test dùng profile `test` với H2 trong bộ nhớ, **không cần MySQL hay MinIO**.
 
-Kết quả lần chạy ngày 02/11/2026:
+Kết quả lần chạy ngày 02/11/2026 (từ khi có CI, số test mới nhất xem ở phần *Summary* của job `Test (mvn verify)` trong tab Actions):
 
 | Hạng mục | Kết quả |
 |---|---|
