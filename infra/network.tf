@@ -27,7 +27,7 @@ resource "aws_security_group" "app" {
 
 resource "aws_vpc_security_group_ingress_rule" "http" {
   security_group_id = aws_security_group.app.id
-  description       = "HTTP cho nguoi dung (va Let's Encrypt)"
+  description       = "HTTP cho nguoi dung va Lets Encrypt"
   ip_protocol       = "tcp"
   from_port         = 80
   to_port           = 80

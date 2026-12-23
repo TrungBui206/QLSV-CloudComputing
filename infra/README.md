@@ -63,3 +63,15 @@ cd infra && terraform destroy    # xóa EC2, ổ đĩa, EIP, SG, role, bucket (c
 | Budget, SNS email, IAM, OIDC | 0 |
 
 Giá EC2 theo giá on-demand đã ghi ở `docs/cost-estimate.md`; kiểm tra lại trên trang giá AWS trước khi đưa vào báo cáo.
+
+## Đã chạy thật (23/12/2026, AWS CloudShell, Terraform 1.9.8)
+
+| Bước | Kết quả |
+|---|---|
+| `terraform plan` | 18 tài nguyên sẽ tạo, 0 sửa, 0 xóa (`create_log_groups = false` vì tài khoản đã có `/qlsv/app`; dùng lại OIDC provider có sẵn) |
+| `terraform apply` lần 1 | 17 tài nguyên tạo xong; 1 lỗi: mô tả luật Security Group có dấu `'` (`Let's`), AWS chỉ nhận một số ký tự ASCII |
+| Sửa mô tả, `apply` lại | `Apply complete! 1 added`. Output: EC2 `13.211.219.225`, bucket `qlsv-tf-backup-415248230077`, role `qlsv-tf-github-deploy` |
+| Kiểm tra máy mới | Console output: `user-data xong: Wed Dec 23 09:18:04 UTC 2026`, Docker 29.10.2 đã cài, cloud-init xong sau 37 giây |
+| `terraform destroy` | `Destroy complete! Resources: 18 destroyed.`, state còn 0 |
+
+Máy chủ dùng để chấm vẫn là `qlsv-server` tạo tay; Terraform dùng để chứng minh dựng lại toàn bộ hạ tầng được bằng mã và xóa sạch bằng một lệnh.

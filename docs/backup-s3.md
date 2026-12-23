@@ -102,15 +102,17 @@ Chạy toàn bộ kịch bản trên Docker (app + MySQL 8.4 + MinIO) với mộ
 
 ### Kết quả trên AWS
 
-_(Điền sau khi chạy trên `qlsv-server`: ngày giờ, tên file trên S3, số sinh viên trước/sau, ảnh chụp bucket S3 và terminal.)_
+Chạy ngày **23/12/2026** trên `qlsv-server` (bucket `qlsv-backup-415248230077`, Sydney), lệnh gửi qua SSM từ CloudShell.
 
 | Bước | Kết quả |
 |---|---|
-| Trước sự cố | |
-| `backup-s3.sh` | |
-| Sau sự cố | |
-| Khôi phục MinIO | |
-| Khôi phục MySQL | |
+| `backup-s3.sh` (09:11:52 UTC) | Lên S3: `qlsv/2026/12/qlsv_20261223_091152.sql` (11 875 byte) và `minio_20261223_091152.tar.gz` (4 926 byte) |
+| `restore-s3.sh --list` | Thấy đủ 2 file trên S3 |
+| `restore-s3.sh 2026/12/qlsv_20261223_091152.sql` (chế độ thử) | Tải từ S3, khôi phục vào `qlsv_restore_test`: "Restore thanh cong" |
+| So sánh | DB chính `educaze_hibernate`: 18 sinh viên, 3 lớp, 3 tài khoản. DB khôi phục `qlsv_restore_test`: 18 sinh viên, 3 lớp, 3 tài khoản. Khớp |
+
+Kịch bản đầy đủ có xóa dữ liệu rồi khôi phục DB chính (`--main`) đã kiểm chứng trên máy cục bộ ngày 17/12 (bảng trên) và trên AWS ngày 11/11 (`backup-restore-test.md`).
+Trên AWS ngày 23/12 chỉ khôi phục vào DB thử để không đụng dữ liệu demo đang chấm.
 
 ## 5. Giới hạn
 

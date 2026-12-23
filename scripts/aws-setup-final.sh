@@ -37,8 +37,9 @@ ok "OIDC provider: $OIDC"
 cat > /tmp/trust.json <<EOF
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"$OIDC"},
  "Action":"sts:AssumeRoleWithWebIdentity","Condition":{
-  "StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:sub":"repo:$REPO:ref:refs/heads/cloud"}}}]}
+  "StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com"},
+  "StringLike":{"token.actions.githubusercontent.com:sub":["repo:$REPO:ref:refs/heads/cloud",
+     "repo:${REPO%%/*}@*/${REPO#*/}@*:ref:refs/heads/cloud"]}}}]}
 EOF
 cat > /tmp/deploy.json <<EOF
 {"Version":"2012-10-17","Statement":[

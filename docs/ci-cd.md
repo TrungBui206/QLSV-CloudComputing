@@ -80,15 +80,18 @@ Chưa đặt các biến trên thì CI vẫn chạy bình thường; Deploy ch�
 
 Log lệnh triển khai trên máy: CloudWatch → Log groups → `/qlsv/deploy`.
 
-## 4. Kiểm chứng (điền khi chạy thật)
+## 4. Kiểm chứng (23/12/2026)
 
-| Kiểm tra | Kết quả | Minh chứng |
-|---|---|---|
-| PR mở ra, CI chạy đủ 4 job | | Ảnh tab Checks |
-| Số test trong *Summary* của job Test | | Ảnh Summary |
-| Gộp vào `cloud`, Deploy chạy, `/health` UP | | Ảnh Summary của Deploy |
-| `/info` trả đúng mã commit vừa gộp | | `curl http://<IP>/info` |
-| Đẩy tag `v1.0-final`, có GitHub Release và image trên Docker Hub | | Ảnh trang Releases, Docker Hub |
+| Kiểm tra | Kết quả |
+|---|---|
+| PR #8 mở ra, CI chạy đủ 4 job | Lần 1: 3 job xanh, `terraform fmt` đỏ vì căn lề `infra/iam.tf`; sửa, đẩy lại, cả 4 job xanh |
+| Số test trong *Summary* của job Test | **856 test, 0 lỗi, 0 bỏ qua** (thay cho con số 851 ghi ngày 02/11) |
+| Gộp PR #8 vào `cloud` (commit `1c2d780`) | CI trên `cloud` xanh trong 1 phút 43 giây |
+| Deploy lần 1 (tự chạy sau CI) | Đỏ: `Not authorized to perform sts:AssumeRoleWithWebIdentity`. CloudTrail cho thấy GitHub gửi `sub` dạng mới `repo:TrungBui206@<id>/QLSV-CloudComputing@<id>:ref:refs/heads/cloud`, không khớp điều kiện cũ |
+| Sửa trust policy của role chấp nhận cả hai dạng `sub`, chạy lại Deploy | Xanh trong 1 phút 22 giây; SSM chạy `deploy.sh`, `/health` UP từ Internet |
+| `/info` báo phiên bản | Lần đầu vẫn `dev` vì máy chủ chạy `deploy.sh` bản cũ (script tự `git pull` giữa chừng); từ lần triển khai sau `deploy.sh` mới gắn `APP_VERSION` |
+
+Bài học: điều kiện `sub` của OIDC nên viết bằng `StringLike` và chấp nhận cả dạng có ID; khi AssumeRole bị từ chối, xem sự kiện `AssumeRoleWithWebIdentity` trong CloudTrail để biết chính xác `sub` GitHub gửi.
 
 ## 5. Giới hạn
 
