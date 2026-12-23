@@ -37,11 +37,13 @@ resource "aws_s3_bucket_lifecycle_configuration" "backup" {
 
 # ---------- CloudWatch: log và cảnh báo ----------
 resource "aws_cloudwatch_log_group" "app" {
+  count             = var.create_log_groups ? 1 : 0
   name              = "/qlsv/app"
   retention_in_days = var.log_retention_days
 }
 
 resource "aws_cloudwatch_log_group" "deploy" {
+  count             = var.create_log_groups ? 1 : 0
   name              = "/qlsv/deploy" # log của lệnh triển khai do GitHub Actions gửi qua SSM
   retention_in_days = var.log_retention_days
 }

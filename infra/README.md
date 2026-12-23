@@ -13,7 +13,8 @@ từ đầu (đề yêu cầu: tắt tài nguyên để tiết kiệm thì phả
 | `storage-monitoring.tf` | Bucket S3 sao lưu (chặn công khai, mã hóa, tự xóa sau 30 ngày); log group `/qlsv/app`, `/qlsv/deploy` (giữ 7 ngày); cảnh báo CPU > 80%; **budget** hằng tháng gửi email ở 80% thực tế và 100% dự báo |
 
 Tên tài nguyên có tiền tố `qlsv-tf` nên không đụng tới các tài nguyên nhóm đã tạo tay (`qlsv-server`, `qlsv-ec2-logs`, `k8s-midterm-sg`).
-Riêng log group `/qlsv/app` trùng tên: nếu đã có thì xóa log group cũ trước, hoặc `terraform import aws_cloudwatch_log_group.app /qlsv/app`.
+Riêng log group `/qlsv/app`, `/qlsv/deploy` trùng tên: nếu tài khoản đã có thì đặt `create_log_groups = false`.
+Tài khoản đã có OIDC provider của GitHub (do `scripts/aws-setup-final.sh` tạo) thì điền `github_oidc_provider_arn`, hoặc đặt `github_repo = ""` để không tạo role GitHub.
 
 ## Chạy
 

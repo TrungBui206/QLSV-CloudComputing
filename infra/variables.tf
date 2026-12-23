@@ -52,6 +52,12 @@ variable "backup_retention_days" {
   default     = 30
 }
 
+variable "create_log_groups" {
+  description = "Tạo log group /qlsv/app và /qlsv/deploy. Đặt false nếu tài khoản đã có (tạo tay hoặc bằng scripts/aws-setup-final.sh)."
+  type        = bool
+  default     = true
+}
+
 variable "log_retention_days" {
   description = "Số ngày giữ log trên CloudWatch."
   type        = number

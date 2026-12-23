@@ -36,7 +36,9 @@ flowchart LR
 
 Cách nhanh nhất là `terraform apply` trong `infra/` (xem `infra/README.md`): Terraform tạo sẵn OIDC provider, role `qlsv-tf-github-deploy` và gắn `AmazonSSMManagedInstanceCore` cho role của máy.
 
-Nếu dùng máy `qlsv-server` tạo tay từ trước (role `qlsv-ec2-logs`), làm trong CloudShell:
+Với máy `qlsv-server` tạo tay (role `qlsv-ec2-logs`), nhóm đã chạy **`scripts/aws-setup-final.sh`** trong CloudShell ngày 23/12/2026.
+Script làm hết các bước dưới đây (và tạo bucket S3 sao lưu, budget), chạy lại nhiều lần không sao:
+role GitHub là `qlsv-github-deploy`, chỉ nhận token từ nhánh `cloud` của repo này. Các bước tương đương nếu làm tay:
 
 ```bash
 # 1. Cho máy nhận lệnh SSM
