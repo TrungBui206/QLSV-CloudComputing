@@ -405,7 +405,7 @@ Kết quả lần chạy ngày 02/11/2026 (từ khi có CI, số test mới nh�
 
 | Hạng mục | Kết quả |
 |---|---|
-| JUnit | 851 test, 0 lỗi |
+| JUnit | 851 test, 0 lỗi (CI ngày 23/12/2026: 856 test, 0 lỗi) |
 | JaCoCo | 95,8% instruction, 87,6% branch |
 | SonarQube | Quality Gate **Passed**; coverage 92,9%; trùng lặp 1,2%; 0 bug, 0 lỗ hổng, 0 code smell, 0 security hotspot |
 

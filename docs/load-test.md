@@ -32,26 +32,29 @@ Trong lúc chạy có thể xem thêm trên server: `docker stats --no-stream` (
 
 ## 3. Kết quả trên AWS
 
-_(Điền sau khi chạy. Ngày chạy: ......, máy chạy k6: ......, URL: ......)_
+Ngày chạy **23/12/2026, 09:14–09:26 UTC**. Máy chạy k6: **AWS CloudShell** (Docker `grafana/k6`), cùng region Sydney nhưng là máy khác máy chủ.
+URL: `http://13.54.130.53` (EC2 `qlsv-server`, `c7i-flex.large`). Mỗi mức 3 phút, nghỉ 60 giây giữa các mức.
 
-| Mức tải | Request/giây | Thời gian TB (ms) | p95 (ms) | p95 đăng nhập (ms) | Tỷ lệ lỗi | CPU EC2 cao nhất |
-|---|---|---|---|---|---|---|
-| 10 VU | | | | | | |
-| 50 VU | | | | | | |
-| 100 VU | | | | | | |
+| Mức tải | Tổng request | Request/giây | TB (ms) | p95 (ms) | max (ms) | TB đăng nhập (ms) | p95 đăng nhập (ms) | Tỷ lệ lỗi | CPU EC2 (TB 5 phút) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 VU (20 s, thử) | 19 | 0,9 | 44,8 | 108,0 | 249,1 | 164,8 | 240,7 | 0% | — |
+| 10 VU | 1 448 | 7,9 | 11,7 | 16,6 | 444,0 | 384,6 | 442,5 | 0% | 6,8% (max 9,6%) |
+| 50 VU | 7 178 | 39,3 | 16,6 | 7,7 | 2 179,9 | 1 238,3 | 2 141,8 | 0% | 10,6% (max 12,9%) |
+| 100 VU | 14 258 | 77,9 | 25,8 | 4,4 | 4 162,8 | 2 208,4 | 4 028,9 | 0% | 10,8% (max 12,3%) |
+
+Thời gian theo API ở mức 100 VU: `GET /api/students` TB 12,8 ms, p95 4,4 ms; `GET /api/students/search` TB 7,7 ms, p95 4,0 ms.
+CPU lấy từ CloudWatch (`CPUUtilization`, basic monitoring, chu kỳ 5 phút) nên là trung bình 5 phút, không thấy được đỉnh ngắn vài giây.
 
 Ảnh minh chứng: kết quả k6 trên terminal, biểu đồ CPU trên CloudWatch trong khoảng thời gian chạy.
 
-## 4. Phân tích (điền sau khi có số liệu)
+## 4. Phân tích
 
-Gợi ý các ý cần trả lời:
-
-- Ở mức nào p95 vượt 1 giây hoặc bắt đầu có lỗi? Đó là giới hạn của cấu hình hiện tại.
-- CPU có chạm gần 100% không? Nếu có thì nghẽn ở CPU; nếu CPU thấp mà vẫn chậm thì xem kết nối DB, RAM.
-- Request nào chậm nhất? Đăng nhập dùng **BCrypt** để so mật khẩu (cố ý tốn CPU, chống dò mật khẩu),
-  nên thường chậm hơn hẳn các request đọc dữ liệu.
-- Hướng cải thiện: tách MySQL sang RDS để app có đủ CPU; tăng cỡ máy; chạy nhiều bản app sau load balancer
-  (đã thử nhân bản trên Kubernetes ở bài giữa kỳ).
+- **Không lỗi ở cả 3 mức.** Tới 100 người dùng đồng thời (78 request/giây), tỷ lệ lỗi 0% và p95 toàn bộ request 4,4 ms, đạt ngưỡng nhóm đặt (p95 < 1 giây, lỗi < 1%).
+- **Đọc dữ liệu rất nhanh và không chậm đi khi tăng tải**: danh sách và tìm kiếm sinh viên có p95 dưới 17 ms ở mọi mức (dữ liệu demo nhỏ, 18 sinh viên, truy vấn có phân trang).
+- **Đăng nhập là điểm nghẽn duy nhất.** p95 đăng nhập tăng từ 0,44 s (10 VU) lên 2,1 s (50 VU) và 4,0 s (100 VU). Nguyên nhân: kịch bản cho mọi VU đăng nhập cùng lúc khi bắt đầu, mỗi lần đăng nhập phải băm **BCrypt** (cố ý tốn CPU để chống dò mật khẩu), nên các request xếp hàng chờ CPU trong vài giây đầu.
+- **CPU trung bình chỉ khoảng 11%** vì đợt đăng nhập chỉ kéo dài vài giây đầu mỗi mức, phần còn lại là request đọc rất nhẹ; số liệu 5 phút của CloudWatch làm phẳng đỉnh này. Muốn thấy đỉnh cần bật detailed monitoring (1 phút) hoặc xem `docker stats` trong lúc chạy.
+- **Kết luận:** với cấu hình 1 máy 2 vCPU, hệ thống đủ cho một lớp học vài trăm sinh viên dùng cùng lúc; giới hạn thực tế đến từ đăng nhập đồng loạt, không phải từ đọc/ghi dữ liệu.
+- **Hướng cải thiện:** giảm cost của BCrypt (hiện mặc định 10) chỉ khi chấp nhận giảm an toàn; tách MySQL sang RDS để app có đủ CPU; tăng cỡ máy; chạy nhiều bản app sau load balancer (đã thử nhân bản trên Kubernetes ở bài giữa kỳ); giới hạn số lần đăng nhập mỗi IP để chống dò mật khẩu.
 
 ## 5. Lần chạy thử script (môi trường giả lập, không phải kết quả trên AWS)
 

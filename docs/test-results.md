@@ -7,6 +7,24 @@
 
 IP công khai đổi sau mỗi lần Start VM (lúc kiểm thử: `15.135.192.242`). Chi tiết T3, T4: [`database-test-results.md`](database-test-results.md).
 
+## Chạy lại trên bản cuối kỳ (23/12/2026)
+
+Bản `cloud` commit `1c2d780` (đã có CI/CD, sao lưu S3), triển khai bằng GitHub Actions. Chạy `scripts/test-t1-t7.sh http://13.54.130.53 <instance-id>` từ **AWS CloudShell** (máy bên ngoài máy chủ), 09:29:53 UTC.
+
+| Mã | Kết quả |
+|---|---|
+| T1 | `GET /login.html` 200, tiêu đề "Đăng nhập - Quản lý sinh viên" |
+| T2 | **Đăng ký tài khoản mới** `sv092953`: `POST /api/auth/register` 201; đăng nhập 200; `GET /api/auth/me` 200 trả đúng username; tài khoản STUDENT mới chưa gắn hồ sơ nên `GET /api/students` 200 với danh sách rỗng |
+| T3 | Admin thêm sinh viên 201 (id 22), sửa 200 (tên mới trả về đúng), xóa 204, đọc lại 404 |
+| T4 | Thêm sinh viên id 23; `docker compose restart app` qua SSM (Success); `/health` UP; đọc lại id 23: 200, còn nguyên; rồi xóa để dọn dữ liệu |
+| T5 | `/health` 200 `{"status":"UP"}` |
+| T6 | Email sai 400, ngày sinh tương lai 400, khoa không tồn tại 400, JSON hỏng 400, sai mật khẩu 401, không token 401, sai phương thức 405; `/health` vẫn UP |
+| T7 | `GET /api/students/999999` 404; tìm trên CloudWatch Logs `/qlsv/app` thấy dòng `RequestLoggingFilter : GET /api/students/999999 -> 404 (10 ms)` |
+
+Ghi chú: 2 tài khoản thử `sv092839`, `sv092953` (STUDENT) còn lại trong database sau lần chạy này.
+
+## Lần kiểm thử ngày 12/11/2026
+
 | Mã | Tình huống | Kết quả mong đợi | Local | Cloud | Minh chứng |
 |---|---|---|---|---|---|
 | T1 | Mở URL công khai | Trang web hiển thị bình thường | — | Đạt: `/login.html` trả 200, tiêu đề "Đăng nhập - Quản lý sinh viên" | Ảnh trang đăng nhập trên IP công khai |
