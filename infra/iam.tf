@@ -72,6 +72,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
+  github_owner    = split("/", var.github_repo)[0]
+  github_name     = try(split("/", var.github_repo)[1], "")
   github_oidc_arn = var.github_oidc_provider_arn != "" ? var.github_oidc_provider_arn : try(aws_iam_openid_connect_provider.github[0].arn, "")
 }
 
@@ -88,11 +90,15 @@ data "aws_iam_policy_document" "github_assume" {
       variable = "token.actions.githubusercontent.com:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # Chỉ workflow chạy trên nhánh cloud của đúng repo mới được nhận role
+    # Chỉ workflow chạy trên nhánh cloud của đúng repo mới được nhận role.
+    # GitHub có hai dạng sub: repo:owner/repo:... và dạng mới kèm ID repo:owner@<id>/repo@<id>:...
     condition {
-      test     = "StringEquals"
+      test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/${var.github_branch}"]
+      values = [
+        "repo:${var.github_repo}:ref:refs/heads/${var.github_branch}",
+        "repo:${local.github_owner}@*/${local.github_name}@*:ref:refs/heads/${var.github_branch}",
+      ]
     }
   }
 }
